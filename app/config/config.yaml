@@ -1,0 +1,80 @@
+# Fire / Smoke Detection — runtime configuration
+# All thresholds are tuned for daylight RGB photographs. Tweak per scene.
+
+api:
+  title: "Fire/Smoke Detection API"
+  version: "0.1.0"
+  static_url: "/static"
+
+paths:
+  output_dir: "outputs"
+
+logging:
+  level: "INFO"
+
+# ---------------------------------------------------------------------------
+# ENHANCE
+# Order matters: stages are applied in the order listed.
+# Available strategies: gaussian, clahe, gamma
+# ---------------------------------------------------------------------------
+enhance:
+  strategies: ["gaussian", "clahe"]
+
+  gaussian:
+    kernel_size: 5     # must be odd
+    sigma: 0.0
+
+  clahe:
+    clip_limit: 2.5
+    tile_grid_size: 8
+
+  gamma:
+    gamma: 1.1
+
+# ---------------------------------------------------------------------------
+# SEGMENT — HSV ranges in OpenCV convention: H 0-179, S 0-255, V 0-255
+# Fire uses three sub-ranges (orange / red-low / red-high / yellow) ORed together.
+# ---------------------------------------------------------------------------
+segment:
+  fire:
+    hsv_ranges:
+      - { lower: [0,   120, 150], upper: [10,  255, 255] }   # red (low hue)
+      - { lower: [11,  120, 150], upper: [25,  255, 255] }   # orange
+      - { lower: [26,  120, 180], upper: [35,  255, 255] }   # yellow
+      - { lower: [170, 120, 150], upper: [179, 255, 255] }   # red (high hue)
+
+  smoke:
+    # smoke = low saturation + mid-to-high brightness (gray/white)
+    hsv_lower: [0,   0,   120]
+    hsv_upper: [179, 60,  255]
+
+# ---------------------------------------------------------------------------
+# CLEAN — morphology kernel sizes & connected-component filter
+# ---------------------------------------------------------------------------
+clean:
+  open_kernel: 3
+  close_kernel: 5
+  min_component_area: 200      # pixels; smaller blobs dropped before detection
+
+# ---------------------------------------------------------------------------
+# DETECT — contour-based detection thresholds
+# ---------------------------------------------------------------------------
+detect:
+  fire:
+    min_area: 300
+    min_confidence: 0.15
+  smoke:
+    min_area: 600              # smoke usually larger / more diffuse
+    min_confidence: 0.15
+
+# ---------------------------------------------------------------------------
+# DECISION — rule-based risk classification
+# Confidence is the max per-class detection confidence.
+# ---------------------------------------------------------------------------
+decision:
+  fire_confidence_threshold: 0.30
+  smoke_confidence_threshold: 0.25
+  risk_levels:
+    high:   0.70   # fire conf >= 0.70 OR (fire & smoke present)
+    medium: 0.45
+    low:    0.20
