@@ -11,7 +11,7 @@ import cv2
 
 from app.config.settings import get_settings
 from app.pipeline.orchestrator import PipelineResult
-from app.schemas.response import Artifacts
+from app.schemas.response import Artifacts, VideoArtifacts
 from app.utils.visualization import draw_detections
 
 
@@ -74,6 +74,89 @@ class ArtifactWriter:
             cleaned_smoke_mask=self._url(run_id, _FILES["cleaned_smoke_mask"]),
             detection_visualization=self._url(run_id, _FILES["detection_visualization"]),
             result_json=self._url(run_id, _FILES["result_json"]),
+        )
+        return run_id, artifacts
+
+    @staticmethod
+    def _make_run_id() -> str:
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        return f"run_{ts}_{uuid.uuid4().hex[:6]}"
+
+    def _url(self, run_id: str, filename: str) -> str:
+        return f"{self.static_url}/{run_id}/{filename}"
+
+
+class VideoArtifactWriter:
+    """Writes video results to ``<output_dir>/run_<timestamp>_<id>/``.
+
+    Saves the original video and creates an annotated video showing the detections.
+    """
+
+    def __init__(self, output_dir: Path | None = None, static_url: str | None = None) -> None:
+        settings = get_settings()
+        self.output_dir = Path(output_dir or settings.output_dir)
+        self.static_url = (static_url or settings.static_url).rstrip("/")
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    def write_video(
+        self,
+        original_video_bytes: bytes,
+        original_filename: str,
+        results: list[PipelineResult],
+        overall_decision: Any,
+        target_fps: float = 5.0,
+    ) -> tuple[str, VideoArtifacts]:
+        run_id = self._make_run_id()
+        run_dir = self.output_dir / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        # Save original video file
+        suffix = Path(original_filename).suffix or ".mp4"
+        orig_video_name = f"original{suffix}"
+        orig_video_path = run_dir / orig_video_name
+        orig_video_path.write_bytes(original_video_bytes)
+
+        # Build and save annotated video file
+        annotated_video_name = "detections.mp4"
+        annotated_video_path = run_dir / annotated_video_name
+
+        if results:
+            h, w = results[0].original.shape[:2]
+            fourcc = cv2.VideoWriter_fourcc(*"avc1")
+            out_video = cv2.VideoWriter(
+                str(annotated_video_path),
+                fourcc,
+                target_fps,
+                (w, h),
+            )
+            try:
+                for res in results:
+                    annotated_frame = draw_detections(res.original, res.detections)
+                    out_video.write(annotated_frame)
+            finally:
+                out_video.release()
+
+        # Write final consolidated result.json
+        result_payload = {
+            "decision": overall_decision.model_dump(mode="json"),
+            "frames": [
+                {
+                    "frame_index": idx,
+                    "decision": res.decision.model_dump(mode="json"),
+                    "detections": [d.model_dump(mode="json") for d in res.detections],
+                }
+                for idx, res in enumerate(results)
+            ]
+        }
+        (run_dir / "result.json").write_text(
+            json.dumps(result_payload, indent=2),
+            encoding="utf-8",
+        )
+
+        artifacts = VideoArtifacts(
+            original_video=self._url(run_id, orig_video_name),
+            annotated_video=self._url(run_id, annotated_video_name),
+            result_json=self._url(run_id, "result.json"),
         )
         return run_id, artifacts
 

@@ -45,8 +45,8 @@ segment:
 
   smoke:
     # smoke = low saturation + mid-to-high brightness (gray/white)
-    hsv_lower: [0,   0,   120]
-    hsv_upper: [179, 60,  255]
+    hsv_lower: [0,   0,   140]
+    hsv_upper: [179, 25,  255]
 
 # ---------------------------------------------------------------------------
 # CLEAN — morphology kernel sizes & connected-component filter
@@ -64,8 +64,8 @@ detect:
     min_area: 300
     min_confidence: 0.15
   smoke:
-    min_area: 600              # smoke usually larger / more diffuse
-    min_confidence: 0.15
+    min_area: 2000             # smoke usually larger / more diffuse
+    min_confidence: 0.25
 
 # ---------------------------------------------------------------------------
 # DECISION — rule-based risk classification
@@ -73,7 +73,7 @@ detect:
 # ---------------------------------------------------------------------------
 decision:
   fire_confidence_threshold: 0.30
-  smoke_confidence_threshold: 0.25
+  smoke_confidence_threshold: 0.40
   risk_levels:
     high:   0.70   # fire conf >= 0.70 OR (fire & smoke present)
     medium: 0.45

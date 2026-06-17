@@ -8,13 +8,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from loguru import logger
 
 from app.core.exceptions import InvalidImageError
 from app.pipeline.orchestrator import PipelineOrchestrator
-from app.schemas.response import DetectResponse
-from app.services.artifact_writer import ArtifactWriter
+from app.pipeline.video_orchestrator import VideoOrchestrator
+from app.schemas.response import DetectResponse, VideoDetectResponse
+from app.services.artifact_writer import ArtifactWriter, VideoArtifactWriter
 from app.services.image_io import decode_image_bytes
 
 
@@ -75,3 +77,128 @@ async def detect(file: UploadFile = File(...)) -> DetectResponse:
         artifacts=artifacts,
         timings_ms=result.timings_ms,
     )
+
+
+@router.post("/detect/batch", response_model=list[DetectResponse], tags=["detect"])
+async def detect_batch(files: list[UploadFile] = File(...)) -> list[DetectResponse]:
+    orchestrator = _get_orchestrator()
+    writer = _get_writer()
+    responses: list[DetectResponse] = []
+
+    for file in files:
+        raw = await file.read()
+        try:
+            image = decode_image_bytes(raw, file.filename)
+        except InvalidImageError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Error processing '{file.filename}': {exc}",
+            ) from exc
+
+        result = orchestrator.run(image)
+        run_id, artifacts = writer.write(result)
+
+        logger.info(
+            "Batch Run {} → file={} smoke={} risk={} conf={:.3f} ({} detections)",
+            run_id,
+            result.decision.fire_detected,
+            result.decision.smoke_detected,
+            result.decision.risk_level.value,
+            result.decision.confidence,
+            len(result.detections),
+        )
+
+        responses.append(
+            DetectResponse(
+                success=True,
+                run_id=run_id,
+                decision=result.decision,
+                detections=result.detections,
+                artifacts=artifacts,
+                timings_ms=result.timings_ms,
+            )
+        )
+
+    return responses
+
+
+_video_orchestrator: VideoOrchestrator | None = None
+_video_writer: VideoArtifactWriter | None = None
+
+
+def _get_video_orchestrator() -> VideoOrchestrator:
+    global _video_orchestrator
+    if _video_orchestrator is None:
+        _video_orchestrator = VideoOrchestrator(_get_orchestrator(), target_fps=5.0)
+    return _video_orchestrator
+
+
+def _get_video_writer() -> VideoArtifactWriter:
+    global _video_writer
+    if _video_writer is None:
+        _video_writer = VideoArtifactWriter()
+    return _video_writer
+
+
+@router.post("/detect_video", response_model=VideoDetectResponse, tags=["detect"])
+async def detect_video(file: UploadFile = File(...)) -> VideoDetectResponse:
+    suffix = Path(file.filename).suffix.lower()
+    if suffix not in (".mp4", ".avi", ".mov", ".mkv"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported video file type: {suffix}",
+        )
+
+    raw = await file.read()
+
+    import tempfile
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(raw)
+        tmp_path = Path(tmp.name)
+
+    try:
+        video_orchestrator = _get_video_orchestrator()
+        writer = _get_video_writer()
+
+        import time
+        start_time = time.perf_counter()
+        overall_decision, results = video_orchestrator.process_video(tmp_path)
+        elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+
+        if not results:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Failed to read video frames. The file may be corrupt or empty.",
+            )
+
+        run_id, artifacts = writer.write_video(
+            raw,
+            file.filename,
+            results,
+            overall_decision,
+            target_fps=video_orchestrator.target_fps or 5.0,
+        )
+
+        logger.info(
+            "Video Run {} → fire={} smoke={} risk={} conf={:.3f} ({} frames)",
+            run_id,
+            overall_decision.fire_detected,
+            overall_decision.smoke_detected,
+            overall_decision.risk_level.value,
+            overall_decision.confidence,
+            len(results),
+        )
+
+        return VideoDetectResponse(
+            success=True,
+            run_id=run_id,
+            decision=overall_decision,
+            artifacts=artifacts,
+            timings_ms={"video_processing": round(elapsed_ms, 3)},
+        )
+    finally:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+

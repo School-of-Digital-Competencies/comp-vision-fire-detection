@@ -32,3 +32,19 @@ class DetectResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
+
+
+class VideoArtifacts(BaseModel):
+    """URLs of video files and JSON outputs for a video run."""
+
+    original_video: str
+    annotated_video: str
+    result_json: str
+
+
+class VideoDetectResponse(BaseModel):
+    success: bool
+    run_id: str
+    decision: Decision
+    artifacts: VideoArtifacts
+    timings_ms: dict[str, float]

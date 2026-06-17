@@ -78,3 +78,26 @@ def test_detect_rejects_non_image() -> None:
         files={"file": ("note.txt", io.BytesIO(b"not an image"), "text/plain")},
     )
     assert resp.status_code == 400
+
+
+def test_detect_batch_endpoint(client: TestClient) -> None:
+    png1 = _encode_fire_png()
+    png2 = _encode_fire_png()
+
+    resp = client.post(
+        "/detect/batch",
+        files=[
+            ("files", ("fire1.png", io.BytesIO(png1), "image/png")),
+            ("files", ("fire2.png", io.BytesIO(png2), "image/png")),
+        ],
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert isinstance(body, list)
+    assert len(body) == 2
+    for item in body:
+        assert item["success"] is True
+        assert "decision" in item and "detections" in item and "artifacts" in item
+        for url in item["artifacts"].values():
+            assert url.startswith("/static/")
+
