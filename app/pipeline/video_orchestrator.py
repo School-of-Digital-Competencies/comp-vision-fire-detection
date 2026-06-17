@@ -40,58 +40,57 @@ class VideoOrchestrator:
 
         prev_frame: np.ndarray | None = None
 
-        for frame in frames:
-            if prev_frame is not None:
-                # 1. Motion gating
-                motion = motion_mask(prev_frame, frame)
-
-                # 2. Image Enhancement
-                enhanced = self.img_orchestrator.enhancer.apply(frame)
-
-                # 3. Segmentation
-                fire_mask = self.img_orchestrator.fire_segmenter.segment(enhanced)
-                smoke_mask = self.img_orchestrator.smoke_segmenter.segment(enhanced)
-
-                # 4. Gating (AND with motion mask to discard stationary pixels)
-                fire_mask = cv2.bitwise_and(fire_mask, motion)
-                smoke_mask = cv2.bitwise_and(smoke_mask, motion)
-
-                # 5. Cleaning
-                cleaned_fire = self.img_orchestrator.cleaner.clean(fire_mask)
-                cleaned_smoke = self.img_orchestrator.cleaner.clean(smoke_mask)
-
-                # 6. Detection
-                fire_dets = self.img_orchestrator.fire_detector.detect(cleaned_fire, enhanced)
-                smoke_dets = self.img_orchestrator.smoke_detector.detect(cleaned_smoke, enhanced)
-                detections = fire_dets + smoke_dets
-
-                # 7. Decision
-                frame_decision = self.img_orchestrator.decision_maker.decide(detections)
-
-                # 8. Sliding window temporal smoothing
-                smoothed_decision = self.smoother.push(frame_decision)
-
-                results.append(
-                    PipelineResult(
-                        original=frame,
-                        enhanced=enhanced,
-                        fire_mask=fire_mask,
-                        smoke_mask=smoke_mask,
-                        cleaned_fire_mask=cleaned_fire,
-                        cleaned_smoke_mask=cleaned_smoke,
-                        detections=detections,
-                        decision=smoothed_decision,
-                        timings_ms={},
-                    )
-                )
+        for idx, frame in enumerate(frames):
+            if idx == 0:
+                if len(frames) > 1:
+                    # Use motion between the first and second frame for the first frame
+                    motion = motion_mask(frame, frames[1])
+                else:
+                    # Single-frame video: no motion is possible
+                    motion = np.zeros(frame.shape[:2], dtype=np.uint8)
             else:
-                # First frame: run regular pipeline (motion differs require 2 frames)
-                res = self.img_orchestrator.run(frame)
-                smoothed_decision = self.smoother.push(res.decision)
-                res.decision = smoothed_decision
-                results.append(res)
+                # Use motion between the previous and current frame
+                motion = motion_mask(frames[idx - 1], frame)
 
-            prev_frame = frame
+            # 2. Image Enhancement
+            enhanced = self.img_orchestrator.enhancer.apply(frame)
+
+            # 3. Segmentation
+            fire_mask = self.img_orchestrator.fire_segmenter.segment(enhanced)
+            smoke_mask = self.img_orchestrator.smoke_segmenter.segment(enhanced)
+
+            # 4. Gating (AND with motion mask to discard stationary pixels)
+            fire_mask = cv2.bitwise_and(fire_mask, motion)
+            smoke_mask = cv2.bitwise_and(smoke_mask, motion)
+
+            # 5. Cleaning
+            cleaned_fire = self.img_orchestrator.cleaner.clean(fire_mask)
+            cleaned_smoke = self.img_orchestrator.cleaner.clean(smoke_mask)
+
+            # 6. Detection
+            fire_dets = self.img_orchestrator.fire_detector.detect(cleaned_fire, enhanced)
+            smoke_dets = self.img_orchestrator.smoke_detector.detect(cleaned_smoke, enhanced)
+            detections = fire_dets + smoke_dets
+
+            # 7. Decision
+            frame_decision = self.img_orchestrator.decision_maker.decide(detections)
+
+            # 8. Sliding window temporal smoothing
+            smoothed_decision = self.smoother.push(frame_decision)
+
+            results.append(
+                PipelineResult(
+                    original=frame,
+                    enhanced=enhanced,
+                    fire_mask=fire_mask,
+                    smoke_mask=smoke_mask,
+                    cleaned_fire_mask=cleaned_fire,
+                    cleaned_smoke_mask=cleaned_smoke,
+                    detections=detections,
+                    decision=smoothed_decision,
+                    timings_ms={},
+                )
+            )
 
         # Compile overall video decision
         overall_decision = aggregate([r.decision for r in results])
