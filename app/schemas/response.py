@@ -40,6 +40,8 @@ class VideoArtifacts(BaseModel):
     original_video: str
     annotated_video: str
     result_json: str
+    best_fire_frame: str | None = None
+    best_smoke_frame: str | None = None
 
 
 class VideoDetectResponse(BaseModel):

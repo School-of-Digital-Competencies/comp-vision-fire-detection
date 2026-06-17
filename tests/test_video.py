@@ -121,6 +121,8 @@ def test_detect_video_endpoint(synthetic_video_path: Path) -> None:
     assert "original_video" in body["artifacts"]
     assert "annotated_video" in body["artifacts"]
     assert "result_json" in body["artifacts"]
+    assert "best_fire_frame" in body["artifacts"]
+    assert "best_smoke_frame" in body["artifacts"]
 
 
 def test_detect_video_endpoint_empty() -> None:

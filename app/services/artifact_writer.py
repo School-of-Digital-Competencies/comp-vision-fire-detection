@@ -153,10 +153,39 @@ class VideoArtifactWriter:
             encoding="utf-8",
         )
 
+        # Find the frame results with the highest confidence fire/smoke detections
+        best_fire_res = None
+        best_fire_conf = -1.0
+        for res in results:
+            if res.decision.fire_detected and res.decision.confidence > best_fire_conf:
+                best_fire_conf = res.decision.confidence
+                best_fire_res = res
+
+        best_smoke_res = None
+        best_smoke_conf = -1.0
+        for res in results:
+            if res.decision.smoke_detected and res.decision.confidence > best_smoke_conf:
+                best_smoke_conf = res.decision.confidence
+                best_smoke_res = res
+
+        best_fire_url = None
+        if best_fire_res is not None:
+            best_fire_img = draw_detections(best_fire_res.original, best_fire_res.detections)
+            cv2.imwrite(str(run_dir / "best_fire.jpg"), best_fire_img)
+            best_fire_url = self._url(run_id, "best_fire.jpg")
+
+        best_smoke_url = None
+        if best_smoke_res is not None:
+            best_smoke_img = draw_detections(best_smoke_res.original, best_smoke_res.detections)
+            cv2.imwrite(str(run_dir / "best_smoke.jpg"), best_smoke_img)
+            best_smoke_url = self._url(run_id, "best_smoke.jpg")
+
         artifacts = VideoArtifacts(
             original_video=self._url(run_id, orig_video_name),
             annotated_video=self._url(run_id, annotated_video_name),
             result_json=self._url(run_id, "result.json"),
+            best_fire_frame=best_fire_url,
+            best_smoke_frame=best_smoke_url,
         )
         return run_id, artifacts
 
