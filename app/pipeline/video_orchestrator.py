@@ -23,10 +23,18 @@ class VideoOrchestrator:
         target_fps: float | None = 5.0,
         window: int = 5,
         k: int = 3,
+        subtractor_type: str = "mog2",
+        history: int = 100,
+        var_threshold: float = 24.0,
+        detect_shadows: bool = True,
     ) -> None:
         self.img_orchestrator = image_orchestrator
         self.target_fps = target_fps
         self.smoother = TemporalSmoother(window=window, k=k)
+        self.subtractor_type = subtractor_type
+        self.history = history
+        self.var_threshold = var_threshold
+        self.detect_shadows = detect_shadows
 
     def process_video(self, video_path: Path | str) -> tuple[Any, list[PipelineResult]]:
         """Process video frame-by-frame, applying motion differencing and temporal smoothing.
@@ -38,19 +46,41 @@ class VideoOrchestrator:
         frames = list(extract_frames(video_path, target_fps=self.target_fps))
         results: list[PipelineResult] = []
 
-        prev_frame: np.ndarray | None = None
+        # Instantiate background subtractor based on configuration
+        if self.subtractor_type.lower() == "knn":
+            fgbg = cv2.createBackgroundSubtractorKNN(
+                history=self.history,
+                detectShadows=self.detect_shadows,
+            )
+        else:
+            fgbg = cv2.createBackgroundSubtractorMOG2(
+                history=self.history,
+                varThreshold=self.var_threshold,
+                detectShadows=self.detect_shadows,
+            )
 
         for idx, frame in enumerate(frames):
-            if idx == 0:
-                if len(frames) > 1:
-                    # Use motion between the first and second frame for the first frame
-                    motion = motion_mask(frame, frames[1])
-                else:
-                    # Single-frame video: no motion is possible
-                    motion = np.zeros(frame.shape[:2], dtype=np.uint8)
-            else:
-                # Use motion between the previous and current frame
-                motion = motion_mask(frames[idx - 1], frame)
+            # Compute raw foreground mask using statistical background subtraction
+            fgmask = fgbg.apply(frame)
+
+            # Keep only foreground (value 255); exclude shadows (value 127) and background (0)
+            _, motion = cv2.threshold(fgmask, 200, 255, cv2.THRESH_BINARY)
+
+            # Apply morphological cleaning to the motion mask
+            # Open kernel to eliminate high-frequency noise
+            open_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+            motion = cv2.morphologyEx(motion, cv2.MORPH_OPEN, open_kernel)
+
+            # Dilate kernel to make it continuous and cover candidate edges
+            dilate_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+            motion = cv2.dilate(motion, dilate_kernel, iterations=2)
+
+            # Handle the first frame specifically: MOG2's history is empty, 
+            # so the first frame's fgmask is entirely foreground. To filter out static objects 
+            # on the first frame, we combine it with motion differencing relative to frame 1.
+            if idx == 0 and len(frames) > 1:
+                diff_motion = motion_mask(frame, frames[1])
+                motion = cv2.bitwise_and(motion, diff_motion)
 
             # 2. Image Enhancement
             enhanced = self.img_orchestrator.enhancer.apply(frame)

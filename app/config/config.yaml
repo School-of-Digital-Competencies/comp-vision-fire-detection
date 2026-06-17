@@ -78,3 +78,16 @@ decision:
     high:   0.70   # fire conf >= 0.70 OR (fire & smoke present)
     medium: 0.45
     low:    0.20
+
+# ---------------------------------------------------------------------------
+# VIDEO — temporal processing and motion differencing configurations
+# ---------------------------------------------------------------------------
+video:
+  target_fps: 5.0
+  window: 5
+  k: 3
+  subtractor_type: "mog2"      # mog2 or knn
+  history: 100
+  var_threshold: 24.0
+  detect_shadows: true
+

@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from loguru import logger
 
+from app.config.settings import get_settings
 from app.core.exceptions import InvalidImageError
 from app.pipeline.orchestrator import PipelineOrchestrator
 from app.pipeline.video_orchestrator import VideoOrchestrator
@@ -129,7 +130,19 @@ _video_writer: VideoArtifactWriter | None = None
 def _get_video_orchestrator() -> VideoOrchestrator:
     global _video_orchestrator
     if _video_orchestrator is None:
-        _video_orchestrator = VideoOrchestrator(_get_orchestrator(), target_fps=5.0)
+        orchestrator = _get_orchestrator()
+        settings = get_settings()
+        video_cfg = settings.raw.get("video", {})
+        _video_orchestrator = VideoOrchestrator(
+            orchestrator,
+            target_fps=video_cfg.get("target_fps", 5.0),
+            window=video_cfg.get("window", 5),
+            k=video_cfg.get("k", 3),
+            subtractor_type=video_cfg.get("subtractor_type", "mog2"),
+            history=video_cfg.get("history", 100),
+            var_threshold=video_cfg.get("var_threshold", 24.0),
+            detect_shadows=video_cfg.get("detect_shadows", True),
+        )
     return _video_orchestrator
 
 
