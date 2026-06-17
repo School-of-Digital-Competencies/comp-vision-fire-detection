@@ -245,7 +245,7 @@ def main() -> None:
             """
         )
 
-    tab_img, tab_vid = st.tabs(["🖼️ Batch Image Analyzer", "🎥 Video Flow Inspector"])
+    tab_img, tab_vid, tab_audit = st.tabs(["🖼️ Batch Image Analyzer", "🎥 Video Flow Inspector", "📋 Historical Audit Logs"])
 
     with tab_img:
         uploaded_files = st.file_uploader(
@@ -559,6 +559,222 @@ def main() -> None:
             with st.expander("📄 Raw API Response Payload"):
                 st.json(payload)
 
+    with tab_audit:
+        st.subheader("📊 Operational Analytics & Audit Logs")
+        
+        # 1. Fetch Stats
+        stats = {}
+        try:
+            res_stats = requests.get(f"{API_URL}/audit_logs/stats", timeout=10)
+            if res_stats.status_code == 200:
+                stats = res_stats.json()
+        except Exception as e:
+            st.error(f"Could not load audit stats: {e}")
+            
+        total_runs = stats.get("total_runs", 0)
+        fire_alerts = stats.get("fire_detections", 0)
+        smoke_alerts = stats.get("smoke_detections", 0)
+        avg_latency = stats.get("avg_processing_time_ms", 0.0)
+        
+        # Display KPIs
+        kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+        with kpi1:
+            st.markdown(
+                f"""
+                <div class="custom-metric">
+                    <div class="metric-label">Total Pipeline Runs</div>
+                    <div class="metric-val" style="color: #6366f1;">{total_runs}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+        with kpi2:
+            st.markdown(
+                f"""
+                <div class="custom-metric">
+                    <div class="metric-label">Fire Detections</div>
+                    <div class="metric-val" style="color: #ef4444;">🔥 {fire_alerts}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+        with kpi3:
+            st.markdown(
+                f"""
+                <div class="custom-metric">
+                    <div class="metric-label">Smoke Detections</div>
+                    <div class="metric-val" style="color: #3b82f6;">💨 {smoke_alerts}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+        with kpi4:
+            st.markdown(
+                f"""
+                <div class="custom-metric">
+                    <div class="metric-label">Avg Latency</div>
+                    <div class="metric-val" style="color: #10b981;">⏱️ {avg_latency} ms</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+            
+        st.markdown("---")
+        
+        # 2. Search & Filters
+        st.markdown("### 🔍 Filter History")
+        filter_col1, filter_col2, filter_col3 = st.columns(3)
+        with filter_col1:
+            search_query = st.text_input("Search Filename:", key="audit_search_input", placeholder="Enter part of filename...")
+        with filter_col2:
+            risk_filter = st.selectbox(
+                "Risk Level:",
+                options=["All", "None", "Low", "Medium", "High"],
+                index=0,
+                key="audit_risk_filter"
+            )
+        with filter_col3:
+            type_filter = st.selectbox(
+                "Source Type:",
+                options=["All", "Image", "Video"],
+                index=0,
+                key="audit_type_filter"
+            )
+            
+        # 3. Fetch logs
+        logs = []
+        try:
+            params = {
+                "limit": 100,
+                "offset": 0
+            }
+            if search_query:
+                params["search"] = search_query
+            if risk_filter != "All":
+                params["risk_level"] = risk_filter
+            if type_filter != "All":
+                params["type"] = type_filter
+                
+            res_logs = requests.get(f"{API_URL}/audit_logs", params=params, timeout=10)
+            if res_logs.status_code == 200:
+                logs = res_logs.json()
+        except Exception as e:
+            st.error(f"Could not load audit logs: {e}")
+            
+        if not logs:
+            st.info("No audit logs found matching the filter criteria.")
+        else:
+            # Format and display logs table
+            formatted_logs = []
+            for entry in logs:
+                risk = entry["risk_level"].upper()
+                risk_badge = {"NONE": "🟢 NONE", "LOW": "🟡 LOW", "MEDIUM": "🟠 MEDIUM", "HIGH": "🔴 HIGH"}.get(risk, risk)
+                
+                preview_path = entry.get("preview_url")
+                preview_url = urljoin(API_URL + "/", preview_path.lstrip("/")) if preview_path else None
+                
+                formatted_logs.append({
+                    "Preview": preview_url,
+                    "Timestamp": entry["timestamp"],
+                    "Filename": entry["filename"],
+                    "Run ID": entry["run_id"],
+                    "Source Type": entry["type"].upper(),
+                    "Fire Detected": "Yes" if entry["fire_detected"] else "No",
+                    "Smoke Detected": "Yes" if entry["smoke_detected"] else "No",
+                    "Risk Level": risk_badge,
+                    "Confidence": f"{entry['confidence'] * 100:.1f}%",
+                    "Latency (ms)": f"{entry['processing_time_ms']:.1f} ms"
+                })
+                
+            df_logs = pd.DataFrame(formatted_logs)
+            st.dataframe(
+                df_logs,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Preview": st.column_config.ImageColumn(
+                        "Preview",
+                        help="Visual threat preview of the fire/smoke run",
+                    )
+                }
+            )
+            
+            # Threat Preview Inspector Section
+            st.markdown("---")
+            st.markdown("### 🔍 Threat Preview Inspector")
+            
+            previewable_logs = [e for e in logs if e.get("preview_url")]
+            if not previewable_logs:
+                st.info("No run logs with threat preview images are available yet.")
+            else:
+                run_options = [e["run_id"] for e in previewable_logs]
+                
+                def make_option_label(rid: str) -> str:
+                    e = next(item for item in previewable_logs if item["run_id"] == rid)
+                    fire_status = "🔥" if e["fire_detected"] else ""
+                    smoke_status = "💨" if e["smoke_detected"] else ""
+                    threats = f" ({fire_status}{smoke_status})" if (fire_status or smoke_status) else " (No Threat)"
+                    return f"{e['timestamp']} - {e['filename']}{threats} [{rid}]"
+                
+                selected_run_id = st.selectbox(
+                    "Select a past Run to inspect:",
+                    options=run_options,
+                    format_func=make_option_label,
+                    key="audit_inspector_run_select"
+                )
+                
+                if selected_run_id:
+                    selected_entry = next(e for e in previewable_logs if e["run_id"] == selected_run_id)
+                    p_path = selected_entry["preview_url"]
+                    full_p_url = urljoin(API_URL + "/", p_path.lstrip("/"))
+                    
+                    st.image(
+                        full_p_url,
+                        caption=f"Run Details: {selected_entry['filename']} (ID: {selected_run_id}) | Risk Level: {selected_entry['risk_level'].upper()} | Confidence: {selected_entry['confidence']*100:.1f}%",
+                        use_container_width=True
+                    )
+            
+            # 4. Simple Visualizations
+            if stats.get("risk_distribution"):
+                st.markdown("---")
+                st.markdown("### 📊 Analytics Overview")
+                chart_col1, chart_col2 = st.columns(2)
+                
+                with chart_col1:
+                    st.caption("Distribution of Risk Levels")
+                    risk_dist = stats["risk_distribution"]
+                    # Map keys to nice labels
+                    clean_dist = {k.upper(): v for k, v in risk_dist.items()}
+                    df_dist = pd.DataFrame(list(clean_dist.items()), columns=["Risk Level", "Count"])
+                    st.bar_chart(df_dist.set_index("Risk Level"))
+                    
+                with chart_col2:
+                    st.caption("Runs by Type (Image vs Video)")
+                    img_count = sum(1 for log in logs if log["type"] == "image")
+                    vid_count = sum(1 for log in logs if log["type"] == "video")
+                    df_types = pd.DataFrame({
+                        "Type": ["Image", "Video"],
+                        "Count": [img_count, vid_count]
+                    })
+                    st.bar_chart(df_types.set_index("Type"))
+                    
+        # 5. Clear Database
+        st.markdown("---")
+        with st.expander("⚠️ Danger Zone - Clear Historical Data"):
+            st.write("Wiping the database is permanent and cannot be undone. All audit log history will be deleted.")
+            confirm_clear = st.checkbox("I understand and want to permanently clear the audit logs database.")
+            if st.button("Clear Historical Logs", type="primary", disabled=not confirm_clear):
+                try:
+                    res_clear = requests.delete(f"{API_URL}/audit_logs", timeout=10)
+                    if res_clear.status_code == 200:
+                        st.success("Historical logs cleared successfully!")
+                        st.rerun()
+                    else:
+                        st.error(f"Failed to clear logs: {res_clear.text}")
+                except Exception as e:
+                    st.error(f"Error communicating with API: {e}")
+
 
 if __name__ == "__main__":
     main()
+
