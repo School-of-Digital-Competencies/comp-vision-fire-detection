@@ -135,3 +135,31 @@ def test_detect_video_endpoint_empty() -> None:
     assert resp.status_code == 400
     assert "Failed to read video frames" in resp.json()["detail"]
 
+
+def test_optical_flow() -> None:
+    from app.video.optical_flow import calculate_dense_flow, verify_turbulent_upward_flow
+    from app.schemas.detection import Detection, DetectionLabel, BBox
+    
+    # Create two frames: f1 is black, f2 has a moving circle upwards (dy < 0)
+    f1 = np.zeros((128, 128), dtype=np.uint8)
+    f2 = np.zeros((128, 128), dtype=np.uint8)
+    
+    cv2.circle(f1, (64, 64), 10, 255, -1)
+    cv2.circle(f2, (64, 60), 10, 255, -1)  # moved up by 4 pixels (dy = -4)
+    
+    flow = calculate_dense_flow(f1, f2)
+    assert flow.shape == (128, 128, 2)
+    
+    det = Detection(
+        label=DetectionLabel.FIRE,
+        bbox=BBox(x=50, y=45, w=30, h=30),
+        area=100,
+        confidence=0.8
+    )
+    
+    is_valid, upward_frac = verify_turbulent_upward_flow(flow, det)
+    # Since it moved up, it should be flagged as valid upward flow!
+    assert is_valid is True
+    assert upward_frac > 0.1
+
+

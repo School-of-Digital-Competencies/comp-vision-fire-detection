@@ -142,6 +142,9 @@ def _get_video_orchestrator() -> VideoOrchestrator:
             history=video_cfg.get("history", 100),
             var_threshold=video_cfg.get("var_threshold", 24.0),
             detect_shadows=video_cfg.get("detect_shadows", True),
+            enable_flow_gating=video_cfg.get("enable_flow_gating", True),
+            min_upward_speed=video_cfg.get("min_upward_speed", 0.5),
+            min_upward_fraction=video_cfg.get("min_upward_fraction", 0.35),
         )
     return _video_orchestrator
 

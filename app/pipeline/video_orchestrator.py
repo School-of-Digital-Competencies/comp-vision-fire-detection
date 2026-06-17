@@ -11,6 +11,7 @@ import numpy as np
 from app.pipeline.orchestrator import PipelineOrchestrator, PipelineResult
 from app.video.frame_extractor import extract_frames
 from app.video.motion_detection import motion_mask
+from app.video.optical_flow import calculate_dense_flow, verify_turbulent_upward_flow
 from app.video.temporal_analysis import TemporalSmoother, aggregate
 
 
@@ -27,6 +28,9 @@ class VideoOrchestrator:
         history: int = 100,
         var_threshold: float = 24.0,
         detect_shadows: bool = True,
+        enable_flow_gating: bool = True,
+        min_upward_speed: float = 0.5,
+        min_upward_fraction: float = 0.35,
     ) -> None:
         self.img_orchestrator = image_orchestrator
         self.target_fps = target_fps
@@ -35,6 +39,9 @@ class VideoOrchestrator:
         self.history = history
         self.var_threshold = var_threshold
         self.detect_shadows = detect_shadows
+        self.enable_flow_gating = enable_flow_gating
+        self.min_upward_speed = min_upward_speed
+        self.min_upward_fraction = min_upward_fraction
 
     def process_video(self, video_path: Path | str) -> tuple[Any, list[PipelineResult]]:
         """Process video frame-by-frame, applying motion differencing and temporal smoothing.
@@ -82,6 +89,18 @@ class VideoOrchestrator:
                 diff_motion = motion_mask(frame, frames[1])
                 motion = cv2.bitwise_and(motion, diff_motion)
 
+            # Compute dense optical flow if enabled (used to verify turbulent, rising motion)
+            flow = None
+            if self.enable_flow_gating:
+                if idx == 0 and len(frames) > 1:
+                    gray_0 = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                    gray_1 = cv2.cvtColor(frames[1], cv2.COLOR_BGR2GRAY)
+                    flow = calculate_dense_flow(gray_0, gray_1)
+                elif idx > 0:
+                    prev_gray = cv2.cvtColor(frames[idx - 1], cv2.COLOR_BGR2GRAY)
+                    curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                    flow = calculate_dense_flow(prev_gray, curr_gray)
+
             # 2. Image Enhancement
             enhanced = self.img_orchestrator.enhancer.apply(frame)
 
@@ -101,6 +120,19 @@ class VideoOrchestrator:
             fire_dets = self.img_orchestrator.fire_detector.detect(cleaned_fire, enhanced)
             smoke_dets = self.img_orchestrator.smoke_detector.detect(cleaned_smoke, enhanced)
             detections = fire_dets + smoke_dets
+
+            # Verify and gate detections using dense optical flow vectors (upward rising check)
+            if self.enable_flow_gating and flow is not None:
+                for det in detections:
+                    is_valid, upward_frac = verify_turbulent_upward_flow(
+                        flow,
+                        det,
+                        min_upward_speed=self.min_upward_speed,
+                        min_upward_fraction=self.min_upward_fraction,
+                    )
+                    if not is_valid:
+                        # Scale confidence down based on upward fraction to filter out horizontal motion (e.g., cars)
+                        det.confidence *= (0.2 + 0.8 * upward_frac)
 
             # 7. Decision
             frame_decision = self.img_orchestrator.decision_maker.decide(detections)
