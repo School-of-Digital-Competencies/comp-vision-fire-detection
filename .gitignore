@@ -30,6 +30,8 @@ Thumbs.db
 
 # Pipeline artifacts (kept out of git; .gitkeep preserves the directory)
 outputs/run_*/
+outputs/audit_*.db
+
 
 # Datasets — track the structure but not large media files
 datasets/raw/*

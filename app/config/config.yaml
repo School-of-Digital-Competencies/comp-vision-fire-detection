@@ -45,8 +45,8 @@ segment:
 
   smoke:
     # smoke = low saturation + mid-to-high brightness (gray/white)
-    hsv_lower: [0,   0,   120]
-    hsv_upper: [179, 60,  255]
+    hsv_lower: [0,   0,   140]
+    hsv_upper: [179, 25,  255]
 
 # ---------------------------------------------------------------------------
 # CLEAN — morphology kernel sizes & connected-component filter
@@ -64,8 +64,8 @@ detect:
     min_area: 300
     min_confidence: 0.15
   smoke:
-    min_area: 600              # smoke usually larger / more diffuse
-    min_confidence: 0.15
+    min_area: 2000             # smoke usually larger / more diffuse
+    min_confidence: 0.25
 
 # ---------------------------------------------------------------------------
 # DECISION — rule-based risk classification
@@ -73,8 +73,24 @@ detect:
 # ---------------------------------------------------------------------------
 decision:
   fire_confidence_threshold: 0.30
-  smoke_confidence_threshold: 0.25
+  smoke_confidence_threshold: 0.40
   risk_levels:
     high:   0.70   # fire conf >= 0.70 OR (fire & smoke present)
     medium: 0.45
     low:    0.20
+
+# ---------------------------------------------------------------------------
+# VIDEO — temporal processing and motion differencing configurations
+# ---------------------------------------------------------------------------
+video:
+  target_fps: 5.0
+  window: 5
+  k: 3
+  subtractor_type: "mog2"      # mog2 or knn
+  history: 100
+  var_threshold: 24.0
+  detect_shadows: true
+  enable_flow_gating: true
+  min_upward_speed: 0.5
+  min_upward_fraction: 0.35
+

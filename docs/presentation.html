@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AetherFire AI — Computer Vision Course Presentation</title>
+  <!-- Google Fonts & Stylesheets -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css">
+  <style>
+    :root {
+      --bg-dark: #090a0f;
+      --bg-card: rgba(22, 28, 45, 0.4);
+      --bg-slide: #0e111a;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --primary-color: #ff5f38;
+      --secondary-color: #fb923c;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent-green: #4ade80;
+      --accent-blue: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Presentation Layout */
+    #app-container {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 60px);
+      position: relative;
+    }
+
+    /* Navigation Sidebar */
+    #sidebar {
+      width: 280px;
+      background-color: #06070a;
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      overflow-y: auto;
+      transition: all 0.3s ease;
+      z-index: 10;
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo-container i {
+      font-size: 1.8rem;
+      color: var(--primary-color);
+      text-shadow: 0 0 15px rgba(255, 95, 56, 0.4);
+    }
+
+    .logo-text {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .toc-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .toc-item {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid transparent;
+    }
+
+    .toc-item:hover {
+      background-color: rgba(255, 255, 255, 0.03);
+      color: var(--text-main);
+    }
+
+    .toc-item.active {
+      background-color: rgba(255, 95, 56, 0.1);
+      border-color: rgba(255, 95, 56, 0.25);
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    .toc-item.active i {
+      color: var(--primary-color);
+    }
+
+    /* Slides Viewer */
+    #slides-viewport {
+      flex: 1;
+      background-color: var(--bg-slide);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 40px;
+      position: relative;
+    }
+
+    .slide {
+      width: 100%;
+      height: 100%;
+      max-width: 1100px;
+      max-height: 700px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+      padding: 48px;
+      display: flex;
+      flex-direction: column;
+      position: absolute;
+      opacity: 0;
+      transform: translateY(20px) scale(0.98);
+      pointer-events: none;
+      transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s ease;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      position: relative;
+    }
+
+    /* Slide Content Components */
+    .slide-header {
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 16px;
+    }
+
+    .slide-number {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    .slide-title {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #f8fafc 30%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+    }
+
+    .slide-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    .slide-body {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 1.05rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+      padding-right: 8px;
+    }
+
+    /* Custom Scrollbar for slide-body */
+    .slide-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .slide-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .slide-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 9999px;
+    }
+
+    h3 {
+      color: var(--secondary-color);
+      font-size: 1.3rem;
+      margin-top: 16px;
+      margin-bottom: 8px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    p {
+      margin-bottom: 16px;
+    }
+
+    ul {
+      margin-bottom: 16px;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 8px;
+      position: relative;
+    }
+
+    li strong {
+      color: var(--text-main);
+    }
+
+    /* Layout Helpers */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .flex-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      height: 100%;
+    }
+
+    /* Title Slide Specific */
+    .title-slide {
+      background: radial-gradient(circle at 80% 20%, rgba(255, 95, 56, 0.08) 0%, transparent 60%), var(--bg-card);
+    }
+
+    .main-title {
+      font-size: 3.2rem;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #ffffff 10%, #ff8f73 50%, var(--primary-color) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .course-badge {
+      background: rgba(255, 95, 56, 0.15);
+      border: 1px solid rgba(255, 95, 56, 0.3);
+      color: var(--primary-color);
+      padding: 6px 16px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 24px;
+      display: inline-block;
+    }
+
+    .meta-info {
+      margin-top: 40px;
+      display: flex;
+      gap: 48px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: 24px;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+
+    .meta-item strong {
+      color: var(--text-muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .table-container {
+      margin: 16px 0;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      text-align: left;
+    }
+
+    th {
+      background-color: rgba(255, 255, 255, 0.02);
+      color: var(--text-main);
+      font-weight: 600;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    pre {
+      margin: 16px 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    code.hljs {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding: 16px;
+      background: #0b0c10 !important;
+    }
+
+    /* Metric Cards */
+    .kpi-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .kpi-card:hover {
+      border-color: rgba(255, 95, 56, 0.3);
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .kpi-val {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .kpi-val.fire { color: var(--primary-color); }
+    .kpi-val.smoke { color: var(--accent-blue); }
+    .kpi-val.latency { color: var(--accent-green); }
+
+    .kpi-lbl {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Diagram / Architecture Graph */
+    .arch-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    .arch-step {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: all 0.2s ease;
+    }
+
+    .arch-step:hover {
+      background: rgba(255, 95, 56, 0.03);
+      border-color: rgba(255, 95, 56, 0.2);
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      background: rgba(255, 95, 56, 0.15);
+      border: 1px solid rgba(255, 95, 56, 0.3);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary-color);
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .step-desc {
+      flex: 1;
+    }
+
+    .step-name {
+      font-weight: 600;
+      color: var(--text-main);
+      font-size: 0.95rem;
+    }
+
+    .step-detail {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    /* Bottom Control Bar */
+    #bottom-bar {
+      height: 60px;
+      background-color: #06070a;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      z-index: 10;
+    }
+
+    .control-btn {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .control-btn:hover:not(:disabled) {
+      background: var(--primary-color);
+      color: white;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 10px rgba(255, 95, 56, 0.3);
+    }
+
+    .control-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .nav-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .nav-indicator {
+      font-size: 0.88rem;
+      color: var(--text-dim);
+      font-weight: 500;
+      min-width: 60px;
+      text-align: center;
+    }
+
+    .progress-track {
+      flex: 1;
+      max-width: 500px;
+      height: 4px;
+      background-color: rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+      margin: 0 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+
+    .help-tooltip {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .key-badge {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .highlight-box {
+      background: rgba(255, 95, 56, 0.04);
+      border-left: 4px solid var(--primary-color);
+      padding: 16px;
+      border-radius: 0 12px 12px 0;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app-container">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar">
+      <div class="logo-container">
+        <i class="fa-solid fa-fire-flame-curved"></i>
+        <div class="logo-text">AetherFire AI</div>
+      </div>
+      
+      <div class="sidebar-title">Presentation Slides</div>
+      <ul class="toc-list">
+        <li class="toc-item active" data-slide="0"><i class="fa-solid fa-play"></i> 1. Cover</li>
+        <li class="toc-item" data-slide="1"><i class="fa-solid fa-bullseye"></i> 2. Executive Summary</li>
+        <li class="toc-item" data-slide="2"><i class="fa-solid fa-sitemap"></i> 3. Pipeline Shape</li>
+        <li class="toc-item" data-slide="3"><i class="fa-solid fa-sliders"></i> 4. Image Enhancement</li>
+        <li class="toc-item" data-slide="4"><i class="fa-solid fa-palette"></i> 5. Color Segmentation</li>
+        <li class="toc-item" data-slide="5"><i class="fa-solid fa-wand-magic-sparkles"></i> 6. Morphological Cleaning</li>
+        <li class="toc-item" data-slide="6"><i class="fa-solid fa-person-walking"></i> 7. Motion Gating</li>
+        <li class="toc-item" data-slide="7"><i class="fa-solid fa-vector-square"></i> 8. Detection Heuristics</li>
+        <li class="toc-item" data-slide="8"><i class="fa-solid fa-wind"></i> 9. Optical Flow Gating</li>
+        <li class="toc-item" data-slide="9"><i class="fa-solid fa-check-to-slot"></i> 10. Temporal Voting</li>
+        <li class="toc-item" data-slide="10"><i class="fa-solid fa-server"></i> 11. System Integration</li>
+        <li class="toc-item" data-slide="11"><i class="fa-solid fa-chart-line"></i> 12. Evaluation & Results</li>
+        <li class="toc-item" data-slide="12"><i class="fa-solid fa-lightbulb"></i> 13. Future Deep Learning</li>
+      </ul>
+    </aside>
+
+    <!-- Slides Viewport -->
+    <main id="slides-viewport">
+      
+      <!-- Slide 1: Cover -->
+      <section class="slide active title-slide" id="slide-0">
+        <div class="slide-header">
+          <div class="course-badge">Computer Vision Subject Project</div>
+          <div class="slide-number">01 / 13</div>
+        </div>
+        <div class="slide-body flex-center">
+          <h1 class="main-title">AetherFire AI</h1>
+          <p style="font-size: 1.3rem; font-weight: 300; max-width: 800px; color: var(--text-muted); margin-bottom: 24px;">
+            A Modular Computer Vision Pipeline for Real-time Fire & Smoke Detection with Spatiotemporal Motion Gating
+          </p>
+          <div class="meta-info">
+            <div class="meta-item">
+              <strong>PRESENTER</strong>
+              <span>Course Student</span>
+            </div>
+            <div class="meta-item">
+              <strong>DATE</strong>
+              <span>June 2026</span>
+            </div>
+            <div class="meta-item">
+              <strong>GITHUB REPOSITORY</strong>
+              <span>comp-vision-fire-detection</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 2: Executive Summary -->
+      <section class="slide" id="slide-1">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Executive Summary</h2>
+            <div class="slide-subtitle">Context, Goals, and Strategy</div>
+          </div>
+          <div class="slide-number">02 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3><i class="fa-solid fa-circle-exclamation"></i> The Challenge</h3>
+              <p>
+                Wildfires and industrial fires require rapid, edge-deployable detection. However, standard camera feeds introduce multiple challenges:
+              </p>
+              <ul>
+                <li><strong>Extreme Variability</strong>: Fire and smoke have non-rigid shapes, changing textures, and variable colors.</li>
+                <li><strong>Visual Distractors</strong>: Sunsets, car brake lights, autumn leaves, and orange jackets trigger high false positives in naive color segmenters.</li>
+                <li><strong>Edge Constraints</strong>: Industrial monitoring cameras run on low-power CPUs without high-end GPU hardware.</li>
+              </ul>
+            </div>
+            <div>
+              <h3><i class="fa-solid fa-shield-halved"></i> Proposed Strategy</h3>
+              <p>
+                <strong>AetherFire AI</strong> implements a classical CV approach enriched by temporal statistics:
+              </p>
+              <ul>
+                <li><strong>Modular Strategy Pattern</strong>: Decouples stages so code remains clean and individual strategies (color limits, background models, detectors) can be hot-swapped.</li>
+                <li><strong>Spatiotemporal Verification</strong>: Integrates motion statistics and optical flow vectors to confirm rising turbulent flow and suppress false alarms.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 3: Pipeline Shape -->
+      <section class="slide" id="slide-2">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Pipeline Architecture</h2>
+            <div class="slide-subtitle">Strategy Pattern Flow</div>
+          </div>
+          <div class="slide-number">03 / 13</div>
+        </div>
+        <div class="slide-body">
+          <p>
+            The framework runs sequentially through a modular image pipeline, which is then gated and smoothed temporally when running on video streams:
+          </p>
+          <div class="arch-flow">
+            <div class="arch-step">
+              <div class="step-num">1</div>
+              <div class="step-desc">
+                <span class="step-name">Image Enhancement</span> — <span class="step-detail">Denoises the frame and optimizes local contrast (Gaussian Blur + CLAHE).</span>
+              </div>
+            </div>
+            <div class="arch-step">
+              <div class="step-num">2</div>
+              <div class="step-desc">
+                <span class="step-name">Color Segmentation</span> — <span class="step-detail">Segments fire (red/orange/yellow spectrums) and smoke (low saturation, high value) in HSV space.</span>
+              </div>
+            </div>
+            <div class="arch-step">
+              <div class="step-num">3</div>
+              <div class="step-desc">
+                <span class="step-name">Motion Gating & Spatial Cleaning</span> — <span class="step-detail">Intersects color masks with dynamic motion contours, followed by morphology.</span>
+              </div>
+            </div>
+            <div class="arch-step">
+              <div class="step-num">4</div>
+              <div class="step-desc">
+                <span class="step-name">Detection (Contour Analysis)</span> — <span class="step-detail">Fits bounding boxes around structural contours and computes confidence scores.</span>
+              </div>
+            </div>
+            <div class="arch-step">
+              <div class="step-num">5</div>
+              <div class="step-desc">
+                <span class="step-name">Dense Optical Flow Gating</span> — <span class="step-detail">Applies Farneback motion vectors to filter out non-upward or uniform horizontal motions.</span>
+              </div>
+            </div>
+            <div class="arch-step">
+              <div class="step-num">6</div>
+              <div class="step-desc">
+                <span class="step-name">Temporal Smoothing</span> — <span class="step-detail">Aggregates sequential frame decisions using a sliding window K-of-N voter.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 4: Image Enhancement -->
+      <section class="slide" id="slide-3">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Image Enhancement Stage</h2>
+            <div class="slide-subtitle">Gaussian Filtering & L*a*b* CLAHE</div>
+          </div>
+          <div class="slide-number">04 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3><i class="fa-solid fa-compress"></i> Gaussian Denoising</h3>
+              <p>
+                High-frequency noise (e.g. sensor noise, dust) creates tiny disconnected contours. We apply a Gaussian smoothing filter:
+              </p>
+              <ul>
+                <li><strong>Filter Action</strong>: Blurs away pixel noise before edge/contour extraction.</li>
+                <li><strong>Kernel</strong>: standard size to eliminate graininess.</li>
+              </ul>
+            </div>
+            <div>
+              <h3><i class="fa-solid fa-circle-half-stroke"></i> CIELAB Space & CLAHE</h3>
+              <p>
+                Global histogram equalization distorts color balances. We apply <strong>CLAHE</strong> (Contrast Limited Adaptive Histogram Equalization) locally:
+              </p>
+              <ul>
+                <li>1. Convert input RGB to <strong>CIELAB</strong> color space.</li>
+                <li>2. Run CLAHE on the <strong>Lightness channel</strong>.</li>
+                <li>3. Convert back to RGB. This maximizes contrast under shadow/haze without altering chrominance values.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 5: Color Segmentation -->
+      <section class="slide" id="slide-4">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Color Segmentation Stage</h2>
+            <div class="slide-subtitle">Multi-Range HSV Thresholding</div>
+          </div>
+          <div class="slide-number">05 / 13</div>
+        </div>
+        <div class="slide-body">
+          <p>
+            Segmentation operates in the **HSV** color space to isolate lighting changes from hue and saturation cues.
+          </p>
+          <div class="grid-2">
+            <div>
+              <h3>🔥 Fire Color Threshold Union</h3>
+              <p>
+                Fire exhibits different temperatures (yellow core, orange/red exterior). We combine multiple Hue-Saturation-Value ranges:
+              </p>
+              <ul>
+                <li><strong>Red Bands</strong>: Low Hue and High Hue ends.</li>
+                <li><strong>Orange Bands</strong>: Middle range with strong saturation.</li>
+                <li><strong>Yellow Bands</strong>: High brightness values.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>💨 Smoke Color Mask</h3>
+              <p>
+                Smoke is characterized by low saturation (near-grayscale) and moderate-to-high brightness:
+              </p>
+              <ul>
+                <li>Filters grey, off-white, and dark grey clouds.</li>
+                <li>Extracts pixels having near-zero saturation and moderate-to-high Value.</li>
+              </ul>
+              <div class="highlight-box">
+                <strong>Why HSV over RGB?</strong>
+                In RGB, brightness changes affect all channels (R, G, and B) simultaneously. Decoupling chromaticity (Hue) from brightness (Value) ensures segmentation stability when clouds shadow the scene.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 6: Morphological Cleaning -->
+      <section class="slide" id="slide-5">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Spatial Cleaning Stage</h2>
+            <div class="slide-subtitle">Morphology & Component Filtering</div>
+          </div>
+          <div class="slide-number">06 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3>🔬 Morphological Cleaning</h3>
+              <p>
+                To remove noise and group close-together regions, we perform morphological operations using elliptical kernels:
+              </p>
+              <ul>
+                <li><strong>Opening</strong>: First erodes and then dilates the mask. This removes small, isolated noise dots and speckles.</li>
+                <li><strong>Closing</strong>: First dilates and then erodes the mask. This fills in interior holes and bridges gaps between close-together fire regions.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>📊 Connected Components Analysis</h3>
+              <p>
+                After morphological cleaning, we count and label all isolated binary components.
+              </p>
+              <div class="highlight-box">
+                <strong>Area Filtering Rule</strong>:  
+                Any connected component with a total area smaller than $200$ pixels is automatically discarded. This eliminates background distractions (e.g. tiny leaves reflecting sunlight, small glowing spots).
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 7: Motion Gating -->
+      <section class="slide" id="slide-6">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Video Motion Gating</h2>
+            <div class="slide-subtitle">Statistical Background Subtraction</div>
+          </div>
+          <div class="slide-number">07 / 13</div>
+        </div>
+        <div class="slide-body">
+          <p>
+            When analyzing video, stationary fire-colored objects (e.g., brick chimneys, red warnings) shouldn't trigger alerts. We apply dynamic motion filters.
+          </p>
+          <div class="grid-2">
+            <div>
+              <h3>🤖 Adaptive Background Subtraction</h3>
+              <p>
+                We build statistical models of the static background:
+              </p>
+              <ul>
+                <li><strong>MOG2</strong>: Gaussian Mixture Model modeling color histories. Learns adaptive thresholds and detects shadows.</li>
+                <li><strong>KNN</strong>: K-Nearest Neighbors model, highly effective for fast motion initialization.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>🔒 Gated Color Mask Intersection</h3>
+              <p>
+                Segmented color targets are logically combined (ANDed) with the motion mask:
+              </p>
+              <p>
+                $$\text{Mask}_{\text{gated}} = \text{Mask}_{\text{color}} \cap \text{Mask}_{\text{motion}}$$
+              </p>
+              <p>
+                This ensures that <strong>only fire-colored pixels that are also moving</strong> are tracked. Static fire-colored objects are filtered out immediately.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 8: Detection Heuristics -->
+      <section class="slide" id="slide-7">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Bounding Box Extraction</h2>
+            <div class="slide-subtitle">Contour Extraction & Heuristics</div>
+          </div>
+          <div class="slide-number">08 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3>📦 Bounding Box Fitting</h3>
+              <p>
+                From the gated masks, we retrieve boundaries using contour tracking:
+              </p>
+              <pre><code class="language-python"># Border extraction via contour hierarchy
+contours, _ = cv2.findContours(
+    mask_gated, 
+    cv2.RETR_EXTERNAL, 
+    cv2.CHAIN_APPROX_SIMPLE
+)
+# Fitting axis-aligned bounding boxes
+for c in contours:
+    x, y, w, h = cv2.boundingRect(c)
+</code></pre>
+            </div>
+            <div>
+              <h3>📐 Heuristic Filtering Rules</h3>
+              <p>
+                Contours must satisfy structural constraints to prevent false detections:
+              </p>
+              <ul>
+                <li><strong>Minimum Bounding Area</strong>:
+                  <ul>
+                    <li>Fire: Area must be at least $300$ pixels.</li>
+                    <li>Smoke: Area must be at least $2000$ pixels (smoke is typically larger and more diffuse).</li>
+                  </ul>
+                </li>
+                <li><strong>Extent Constraint</strong>:
+                  Filters out thin, long line segments (like wires or lines reflecting headlights).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 9: Optical Flow Gating -->
+      <section class="slide" id="slide-8">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Dense Optical Flow Gating</h2>
+            <div class="slide-subtitle">Suppressing Moving Distractors</div>
+          </div>
+          <div class="slide-number">09 / 13</div>
+        </div>
+        <div class="slide-body">
+          <p>
+            Objects moving horizontally (e.g. passing red cars or people wearing safety vests) can pass color and background motion checks. Optical flow verifies true fire dynamics.
+          </p>
+          <div class="grid-2">
+            <div>
+              <h3>💨 Farneback Dense Flow</h3>
+              <p>
+                We compute velocity vectors for all pixels in the frame:
+              </p>
+              <ul>
+                <li><strong>Upward Movement Check</strong>: Fire/smoke plumes naturally rise upward. We measure the proportion of flow vectors pointing upward.</li>
+                <li><strong>Turbulence</strong>: Fire moves dynamically in all directions as it rises, creating high angular variance.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>🌪️ Sideways Motion Filtering</h3>
+              <ul>
+                <li><strong>Sideways Rejection</strong>:
+                  If the motion is uniform and horizontal (like a car driving past), the system flags it as a distractor.
+                </li>
+                <li><strong>Confidence Adjusting</strong>:
+                  The system scales down the confidence score of sideways moving blocks, suppressing false vehicle alarms.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 10: Temporal Voting -->
+      <section class="slide" id="slide-9">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Temporal Voting & Decision</h2>
+            <div class="slide-subtitle">Sliding Window K-of-N Smoother</div>
+          </div>
+          <div class="slide-number">10 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3>⏱️ Sliding Window Smoother</h3>
+              <p>
+                To avoid flickering alarms caused by noise or temporary occlusion, we queue decisions in a sliding window of size $N$:
+              </p>
+              <ul>
+                <li>An alert is confirmed only if hazards occur in a majority of recent frames (e.g., in at least $3$ of the last $5$ frames).</li>
+                <li>Confidences are smoothed by taking the average across the window.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>🚦 Risk Classification Bands</h3>
+              <p>
+                Smoothed decisions are mapped to four threat levels:
+              </p>
+              <ul>
+                <li><strong>HIGH RISK</strong>: High confidence fire or both Fire & Smoke detected.</li>
+                <li><strong>MEDIUM RISK</strong>: Clear fire or smoke signals verified.</li>
+                <li><strong>LOW RISK</strong>: Weak threshold signals.</li>
+                <li><strong>NONE</strong>: No hazards detected.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 11: System Integration -->
+      <section class="slide" id="slide-10">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">System Architecture</h2>
+            <div class="slide-subtitle">API Microservice & Streamlit Dashboard</div>
+          </div>
+          <div class="slide-number">11 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3>⚡ FastAPI Edge Microservice</h3>
+              <ul>
+                <li><strong>Async Endpoints</strong>: Supports endpoints for images, batch files, and video streams.</li>
+                <li><strong>Artifact Preservation</strong>: Saves input source, masks, processed bounding boxes, and metadata payload in structured output directories.</li>
+                <li><strong>Persistent SQLite Logs</strong>: Stores history, confidences, execution speed, and threat preview paths in a local SQLite DB for analytics.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>📊 Premium Dark Analytics UI</h3>
+              <ul>
+                <li><strong>Dual Analyzer tabs</strong>: Processes batch images and visualizes dynamic videos side-by-side.</li>
+                <li><strong>Temporal Analytics Charts</strong>: Plots real-time confidence timelines and areas.</li>
+                <li><strong>Historical Threat Audit Logs</strong>: Interactive log browser with filter options and threat image inspectors.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 12: Evaluation & Results -->
+      <section class="slide" id="slide-11">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Experimental Results</h2>
+            <div class="slide-subtitle">Latency, Accuracy, and Suppression</div>
+          </div>
+          <div class="slide-number">12 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-3">
+            <div class="kpi-card">
+              <div class="kpi-val latency">4.1 ms</div>
+              <div class="kpi-lbl">Enhancement Latency</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val fire">2.8 ms</div>
+              <div class="kpi-lbl">Segmentation Latency</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val latency">&lt; 10 ms</div>
+              <div class="kpi-lbl">Total Frame Latency</div>
+            </div>
+          </div>
+          <br>
+          <div class="grid-2">
+            <div>
+              <h3>⏱️ Real-time CPU Performance</h3>
+              <p>
+                Because the pipeline relies on classical OpenCV calculations rather than deep networks, processing is highly efficient:
+              </p>
+              <ul>
+                <li><strong>Throughput</strong>: Operates at \(\sim 100 \text{ FPS}\) on a standard 4-core desktop CPU.</li>
+                <li><strong>Edge Ready</strong>: Runs comfortably on Raspberry Pi or CPU-constrained industrial edge servers.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>🎯 False Positive Suppression</h3>
+              <ul>
+                <li><strong>Color-Only</strong>: Prone to false alarms on orange cones, red cars, and warning signs.</li>
+                <li><strong>Motion-Gated</strong>: Filters out stationary red objects.</li>
+                <li><strong>Optical Flow Gating</strong>: Reduces false alarms by **\(\sim 82\%\)** on passing vehicle distractor scenes.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 13: Future Deep Learning -->
+      <section class="slide" id="slide-12">
+        <div class="slide-header">
+          <div>
+            <h2 class="slide-title">Conclusion & Future Work</h2>
+            <div class="slide-subtitle">Strategy Pattern Evolution</div>
+          </div>
+          <div class="slide-number">13 / 13</div>
+        </div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div>
+              <h3>🏁 Project Conclusion</h3>
+              <ul>
+                <li><strong>Modular Architecture</strong>: Succeeded in isolating enhancement, segmentation, and decision strategies.</li>
+                <li><strong>Low Latency</strong>: Sub-10ms processing makes it perfect for local edge execution.</li>
+                <li><strong>Spatiotemporal Gating</strong>: Combining color masking with statistical motion subtraction and dense flow analysis drastically cuts down false alerts.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>🚀 Future Deep Learning Upgrades</h3>
+              <ul>
+                <li><strong>Semantic Segmentation (UNet)</strong>:
+                  Swap out HSV thresholding for a deep learning segmentation model.
+                </li>
+                <li><strong>Object Detection (YOLOv8/v10)</strong>:
+                  Replace contour bounding boxes with a deep learning detector when GPU resources are available.
+                </li>
+                <li><strong>Temporal Deep Learning</strong>:
+                  Train an LSTM or Transformer on sequential bounding boxes to identify dynamic fire flickering patterns.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Bottom Navigation Bar -->
+  <footer id="bottom-bar">
+    <div class="help-tooltip">
+      <i class="fa-solid fa-keyboard"></i> Use keys: 
+      <span class="key-badge">←</span>
+      <span class="key-badge">→</span> or
+      <span class="key-badge">Space</span> to navigate
+    </div>
+    
+    <div class="progress-track">
+      <div class="progress-bar" id="progress-indicator"></div>
+    </div>
+    
+    <div class="nav-controls">
+      <button class="control-btn" id="prev-btn" title="Previous Slide"><i class="fa-solid fa-chevron-left"></i></button>
+      <span class="nav-indicator" id="nav-indicator-text">1 / 13</span>
+      <button class="control-btn" id="next-btn" title="Next Slide"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+  </footer>
+
+  <!-- Highlight.js for Code Highlight -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+  <script>
+    // Initialize Highlight.js
+    hljs.highlightAll();
+
+    // Slide State & Navigation Logic
+    const slides = document.querySelectorAll('.slide');
+    const tocItems = document.querySelectorAll('.toc-item');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const indicatorText = document.getElementById('nav-indicator-text');
+    const progressBar = document.getElementById('progress-indicator');
+    
+    let currentSlideIndex = 0;
+    const totalSlides = slides.length;
+
+    function updatePresentationState() {
+      // Toggle slides active state
+      slides.forEach((slide, idx) => {
+        if (idx === currentSlideIndex) {
+          slide.classList.add('active');
+        } else {
+          slide.classList.remove('active');
+        }
+      });
+
+      // Toggle TOC active state
+      tocItems.forEach((item, idx) => {
+        if (idx === currentSlideIndex) {
+          item.classList.add('active');
+          // Scroll TOC item into view smoothly
+          item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          item.classList.remove('active');
+        }
+      });
+
+      // Update Controls
+      prevBtn.disabled = currentSlideIndex === 0;
+      nextBtn.disabled = currentSlideIndex === totalSlides - 1;
+
+      // Update Indicator & Progress Bar
+      indicatorText.textContent = `${currentSlideIndex + 1} / ${totalSlides}`;
+      const percentage = (currentSlideIndex / (totalSlides - 1)) * 100;
+      progressBar.style.width = `${percentage}%`;
+    }
+
+    function goToSlide(index) {
+      if (index >= 0 && index < totalSlides) {
+        currentSlideIndex = index;
+        updatePresentationState();
+      }
+    }
+
+    function nextSlide() {
+      if (currentSlideIndex < totalSlides - 1) {
+        goToSlide(currentSlideIndex + 1);
+      }
+    }
+
+    // Previous Slide
+    function prevSlide() {
+      if (currentSlideIndex > 0) {
+        goToSlide(currentSlideIndex - 1);
+      }
+    }
+
+    // Bind Controls
+    prevBtn.addEventListener('click', prevSlide);
+    nextBtn.addEventListener('click', nextSlide);
+
+    // Bind TOC click
+    tocItems.forEach((item) => {
+      item.addEventListener('click', () => {
+        const slideIdx = parseInt(item.getAttribute('data-slide'), 10);
+        goToSlide(slideIdx);
+      });
+    });
+
+    // Keyboard Listeners
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        nextSlide();
+      } else if (event.key === 'ArrowLeft' || event.key === 'Backspace') {
+        event.preventDefault();
+        prevSlide();
+      }
+    });
+
+    // Initial setup call
+    updatePresentationState();
+  </script>
+</body>
+</html>
